@@ -40,11 +40,11 @@ public class WineryService {
     }
 
     private void seedDefaultWines() {
-        wines.add(new RedWine("W-101", "Villányi Franc Prémium", 2019, 14.5, 4200, 24, "Tölgyfahordó (24 hónap)", "Magas"));
-        wines.add(new RedWine("W-102", "Szekszárdi Bikavér Reserve", 2020, 14.0, 3500, 18, "Barrique hordó", "Közepes"));
-        wines.add(new WhiteWine("W-201", "Tokaji Furmint Dűlőszelektált", 2022, 13.0, 2900, 30, "Száraz", "Acéltartály"));
-        wines.add(new WhiteWine("W-202", "Badacsonyi Olaszrizling", 2023, 12.5, 2200, 40, "Száraz", "Ászokhordó"));
-        wines.add(new SparklingWine("W-301", "Etyeki Méthode Traditionnelle Brut", 2021, 12.0, 3800, 15, "Brut", 5.8));
+        wines.add(new RedWine("W-101", "Villányi Franc Prémium", "Gere Pincészet", 2019, 4200, 24, 24));
+        wines.add(new RedWine("W-102", "Szekszárdi Bikavér Reserve", "Takler Pince", 2020, 3500, 18, 14));
+        wines.add(new WhiteWine("W-201", "Tokaji Furmint Dűlőszelektált", "Szepsy Pincészet", 2022, 2900, 30, "Száraz"));
+        wines.add(new WhiteWine("W-202", "Tokaji Aszú 5 Puttonyos", "Disznókő", 2017, 5500, 12, "Édes"));
+        wines.add(new SparklingWine("W-301", "Etyeki Méthode Traditionnelle Brut", "Kreinbacher Birtok", 2021, 3800, 15, true));
     }
 
     public void addWine(Wine wine) throws WineryException {
@@ -54,7 +54,18 @@ public class WineryService {
         wines.add(wine);
     }
 
+    public void restockWine(String id, int amount) throws WineryException {
+        Wine wine = findWineById(id)
+                .orElseThrow(() -> new WineryException("Nem található bor ezzel az azonosítóval: " + id));
+        try {
+            wine.restock(amount);
+        } catch (IllegalArgumentException e) {
+            throw new WineryException(e.getMessage(), e);
+        }
+    }
+
     public Optional<Wine> findWineById(String id) {
+        if (id == null) return Optional.empty();
         return wines.stream()
                 .filter(w -> w.getId().equalsIgnoreCase(id.trim()))
                 .findFirst();
@@ -62,6 +73,12 @@ public class WineryService {
 
     public List<Wine> getAllWines() {
         return Collections.unmodifiableList(wines);
+    }
+
+    public List<Wine> getWinesSortedByName() {
+        List<Wine> sorted = new ArrayList<>(wines);
+        Collections.sort(sorted);
+        return sorted;
     }
 
     public List<Wine> getWinesSortedByPriceAsc() {
@@ -80,7 +97,8 @@ public class WineryService {
         String lower = keyword.toLowerCase().trim();
         return wines.stream()
                 .filter(w -> w.getName().toLowerCase().contains(lower)
-                        || w.getCategoryName().toLowerCase().contains(lower))
+                        || w.getWineType().toLowerCase().contains(lower)
+                        || w.getWineryName().toLowerCase().contains(lower))
                 .collect(Collectors.toList());
     }
 
@@ -113,23 +131,29 @@ public class WineryService {
         }
 
         for (Wine wine : selectedWines) {
-            wine.decreaseStock(participantCount);
+            for (int i = 0; i < participantCount; i++) {
+                wine.consumeBottle();
+            }
         }
 
         double totalPrice = pricingStrategy.calculateTotalPrice(selectedWines, participantCount);
         List<String> wineNames = selectedWines.stream().map(Wine::getName).collect(Collectors.toList());
         String sessionId = "TS-" + (1000 + sessions.size() + 1);
 
-        TastingSession session = new TastingSession(
-                sessionId,
-                guestName,
-                participantCount,
-                pricingStrategy.getStrategyName(),
-                totalPrice,
-                wineNames
-        );
-        sessions.add(session);
-        return session;
+        try {
+            TastingSession session = new TastingSession(
+                    sessionId,
+                    guestName,
+                    participantCount,
+                    pricingStrategy.getStrategyName(),
+                    totalPrice,
+                    wineNames
+            );
+            sessions.add(session);
+            return session;
+        } catch (IllegalArgumentException e) {
+            throw new WineryException(e.getMessage(), e);
+        }
     }
 
     public List<TastingSession> getAllSessions() {

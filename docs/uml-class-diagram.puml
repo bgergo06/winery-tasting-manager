@@ -1,0 +1,127 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+package "hu.winery" {
+    class Main {
+        - {static} WINES_PATH : Path
+        - {static} SESSIONS_PATH : Path
+        + {static} main(args : String[]) : void
+    }
+}
+
+package "hu.winery.domain" {
+    abstract class Wine {
+        - id : String
+        - name : String
+        - wineryName : String
+        - vintage : int
+        - baseTastingPriceFt : double
+        - stockBottles : int
+        + {abstract} getWineType() : String
+        + {abstract} getServingRecommendation() : String
+        + {abstract} getTastingPriceMultiplier() : double
+        + calculateEffectiveBasePrice() : double
+        + consumeBottle() : void
+        + restock(amount : int) : void
+        + compareTo(other : Wine) : int
+    }
+
+    class RedWine {
+        - oakAgedMonths : int
+        + getOakAgedMonths() : int
+        + getWineType() : String
+        + getServingRecommendation() : String
+        + getTastingPriceMultiplier() : double
+    }
+
+    class WhiteWine {
+        - sweetnessLevel : String
+        + getSweetnessLevel() : String
+        + getWineType() : String
+        + getServingRecommendation() : String
+        + getTastingPriceMultiplier() : double
+    }
+
+    class SparklingWine {
+        - traditionalMethod : boolean
+        + isTraditionalMethod() : boolean
+        + getWineType() : String
+        + getServingRecommendation() : String
+        + getTastingPriceMultiplier() : double
+    }
+
+    class TastingSession {
+        - sessionId : String
+        - guestName : String
+        - participantCount : int
+        - pricingStrategyName : String
+        - totalPriceFt : double
+        - timestamp : String
+        - tastedWineNames : List<String>
+    }
+}
+
+package "hu.winery.service" {
+    interface PricingStrategy {
+        + getStrategyName() : String
+        + calculateTotalPrice(selectedWines : List<Wine>, participantCount : int) : double
+    }
+
+    class StandardPricingStrategy {
+        + getStrategyName() : String
+        + calculateTotalPrice(selectedWines : List<Wine>, participantCount : int) : double
+    }
+
+    class GroupDiscountPricingStrategy {
+        + getStrategyName() : String
+        + calculateTotalPrice(selectedWines : List<Wine>, participantCount : int) : double
+    }
+
+    class VipSommelierPricingStrategy {
+        + getStrategyName() : String
+        + calculateTotalPrice(selectedWines : List<Wine>, participantCount : int) : double
+    }
+
+    class WineryService {
+        - wines : List<Wine>
+        - sessions : List<TastingSession>
+        - storageService : JsonStorageService
+        - pricingStrategy : PricingStrategy
+        + initializeData() : void
+        + addWine(wine : Wine) : void
+        + restockWine(id : String, amount : int) : void
+        + registerTastingSession(guestName : String, participantCount : int, wineIds : List<String>) : TastingSession
+        + setPricingStrategy(pricingStrategy : PricingStrategy) : void
+        + saveAll() : void
+    }
+
+    class JsonStorageService {
+        - gson : Gson
+        + saveWines(wines : List<Wine>, filePath : Path) : void
+        + loadWines(filePath : Path) : List<Wine>
+        + saveSessions(sessions : List<TastingSession>, filePath : Path) : void
+        + loadSessions(filePath : Path) : List<TastingSession>
+    }
+
+    class WineryException {
+        + WineryException(message : String)
+        + WineryException(message : String, cause : Throwable)
+    }
+}
+
+Wine <|-- RedWine
+Wine <|-- WhiteWine
+Wine <|-- SparklingWine
+
+PricingStrategy <|.. StandardPricingStrategy
+PricingStrategy <|.. GroupDiscountPricingStrategy
+PricingStrategy <|.. VipSommelierPricingStrategy
+
+WineryService "1" o-- "*" Wine : manages >
+WineryService "1" o-- "*" TastingSession : records >
+WineryService "1" *-- "1" JsonStorageService : uses >
+WineryService "1" --> "1" PricingStrategy : delegates pricing >
+Main ..> WineryService : uses >
+WineryService ..> WineryException : throws >
+JsonStorageService ..> WineryException : throws >
+@enduml
